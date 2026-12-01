@@ -19,7 +19,7 @@ Freelancers and small studios send milestone invoices and monthly retainers in t
 | Contracts, unit tests, Shanghai bytecode check | In this repo. `forge test`: 28 unit + 8 security + 3 invariants (256 runs, 128,000 calls, 0 reverts). Bytecode is Shanghai-safe. |
 | Fork test against real tUSD8 | `forge test --match-contract AevumForkTest --fork-url aevum` deploys PayPilot on a local fork of chain 44005 and settles an escrow in the official tUSD8. |
 | Web app + agent | Hosted at **https://paypilot-buq.pages.dev/**. Light default, dark toggle, usable at 360–1440px. Type a payment in plain English or paste a structured invoice. `/api/intent` parses it (4,000-character cap, 30 req/min, CORS allowlist, no secrets in the client); `/api/health` is the agent health check. A labelled preview walkthrough works without a wallet or faucet gas. On a phone, Connect wallet opens a sheet with a MetaMask in-app-browser link. |
-| Aevum deployment | **Not broadcast yet.** Tests and a simulated deploy against chain 44005 passed. The dedicated testnet wallet `0xd739584234cC13464cd854118aC083f1D6846De9` still has 0 tQDAY / 0 tUSD8. The official faucet needs a browser and a Turnstile captcha (see the README deploy section). |
+| Aevum deployment | **Live on chain 44005, block 4611896.** PayPilot [`0xCFe9F9D24b5bD17109AB82a286d0482b35E4B85c`](https://explorer-test.qday.info/address/0xCFe9F9D24b5bD17109AB82a286d0482b35E4B85c). PayeeDirectory [`0xc0b9D7C83c3777579c972C68336b210Fa1505ce6`](https://explorer-test.qday.info/address/0xc0b9D7C83c3777579c972C68336b210Fa1505ce6). A 1.25 tUSD8 escrow was staged, locked, and released; the receipt is [`0xb396e0e9…f8ff30`](https://explorer-test.qday.info/tx/0xb396e0e96bc2cef64fb721138fd0042d53a170010b62abc50a1afa8578f8ff30). |
 | ERC-8004 registry | **Not used.** QDay's registry is still in internal testing and is not open for this challenge. |
 | Post-quantum signatures | **Not implemented.** Aevum accounts today are ECDSA. Nothing here pretends otherwise. |
 | DoraHacks submission | **Not submitted.** Register and submit only after the UI has been reviewed. |
@@ -132,7 +132,7 @@ The hosted demo is https://paypilot-buq.pages.dev/ (Cloudflare Pages). For a loc
 | Explorer | https://explorer-test.qday.info |
 | Currency | tQDAY, 18 decimals |
 
-Until `NEXT_PUBLIC_PAY_PILOT` and `NEXT_PUBLIC_PAYEE_DIRECTORY` are set, or those fallbacks in `web/src/lib/deployment.ts` are filled after a deploy, the buttons stay disabled and the assistant says the build is a preview. Parsing still works.
+Live addresses are filled in `web/src/lib/deployment.ts`. Connect a wallet on chain 44005 to open a session and approve. Preview still works without a wallet.
 
 ## How to demo (after a deploy)
 
@@ -177,7 +177,7 @@ forge script script/Deploy.s.sol:DeployPayPilot \
 
 The script refuses every chain except 44005 and local anvil. On 44005 it uses tUSD8 and does not deploy a stand-in token.
 
-Dedicated testnet wallet for this project (not a prize wallet, key kept out of git): `0xd739584234cC13464cd854118aC083f1D6846De9`. Balance on 1 Dec 2026, evening IST: 0 tQDAY and 0 tUSD8. The official web faucet (https://faucet.qday.info/en) is protected by Cloudflare Turnstile, so it has to be claimed in a normal browser. The Discord `/faucet` path credits **1 tQDAY + 5 tUSD8**, which is enough to deploy (a simulated deploy was about 0.0036 tQDAY at 1 gwei). After the address is funded, broadcast the script above and put the two contract addresses into `web/src/lib/deployment.ts`, then rebuild the web app.
+Dedicated testnet wallet for this project (not a prize wallet, key kept out of git): `0xd739584234cC13464cd854118aC083f1D6846De9`. Funded from the Discord faucet (1 tQDAY + 5 tUSD8, one claim). Contracts were broadcast on 1 Dec 2026, IST, in block 4611896, then a 1.25 tUSD8 escrow was settled. Remaining after those transactions: about 0.976 tQDAY and 2 tUSD8 in the deployer, plus 1.75 tUSD8 still in the live session. Addresses are in `web/src/lib/deployment.ts` and in the table above.
 
 Explorer verification may still be down (the starter kit notes the verifier is down). After a real deploy, publish the addresses, the deploy transaction, and the commit hash in this README.
 
