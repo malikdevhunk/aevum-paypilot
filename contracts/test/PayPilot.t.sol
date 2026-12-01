@@ -109,7 +109,7 @@ contract PayPilotTest is Test {
         PayPilot.Request memory request = pilot.requestOf(id);
         assertEq(uint8(request.status), uint8(PayPilot.Status.Settled));
         assertEq(token.balanceOf(payee), 4_000_000);
-        (,, uint128 balance, uint128 locked, uint128 settled,,,) = pilot.sessions(payer);
+        (,, uint128 balance, uint128 locked, uint128 settled,,,,) = pilot.sessions(payer);
         assertEq(balance, DEPOSIT - 4_000_000);
         assertEq(locked, 0);
         assertEq(settled, 4_000_000);
@@ -123,7 +123,7 @@ contract PayPilotTest is Test {
         vm.prank(payer);
         pilot.approve(id);
         assertEq(token.balanceOf(payee), 0);
-        (,, uint128 balance, uint128 locked,,,,) = pilot.sessions(payer);
+        (,, uint128 balance, uint128 locked,,,,,) = pilot.sessions(payer);
         assertEq(balance, DEPOSIT - 12_500_000);
         assertEq(locked, 12_500_000);
         assertEq(uint8(pilot.requestOf(id).status), uint8(PayPilot.Status.Locked));
@@ -132,7 +132,7 @@ contract PayPilotTest is Test {
         pilot.release(id);
         assertEq(token.balanceOf(payee), 12_500_000);
         assertEq(uint8(pilot.requestOf(id).status), uint8(PayPilot.Status.Settled));
-        (,, balance, locked,,,,) = pilot.sessions(payer);
+        (,, balance, locked,,,,,) = pilot.sessions(payer);
         assertEq(balance, DEPOSIT - 12_500_000);
         assertEq(locked, 0);
         _books();
@@ -184,7 +184,7 @@ contract PayPilotTest is Test {
 
         vm.prank(payer);
         pilot.refund(lockedId);
-        (,, uint128 balance, uint128 locked,,,,) = pilot.sessions(payer);
+        (,, uint128 balance, uint128 locked,,,,,) = pilot.sessions(payer);
         assertEq(locked, 0);
         assertEq(balance, DEPOSIT);
         assertEq(token.balanceOf(payee), 0);
@@ -201,7 +201,7 @@ contract PayPilotTest is Test {
         vm.prank(payer);
         pilot.approve(id);
 
-        (,,,,, uint64 expiresAt,,) = pilot.sessions(payer);
+        (,,,,, uint64 expiresAt,,,) = pilot.sessions(payer);
         vm.warp(expiresAt);
 
         vm.prank(payer);
@@ -310,7 +310,7 @@ contract PayPilotTest is Test {
         pilot.withdraw(DEPOSIT);
         vm.prank(payer);
         pilot.withdraw(DEPOSIT - 12_500_000);
-        (,, uint128 balance, uint128 locked,,,,) = pilot.sessions(payer);
+        (,, uint128 balance, uint128 locked,,,,,) = pilot.sessions(payer);
         assertEq(balance, 0);
         assertEq(locked, 12_500_000);
         _books();
@@ -331,7 +331,7 @@ contract PayPilotTest is Test {
         pilot.refund(id);
         vm.prank(payer);
         pilot.openSession(10_000_000, 5_000_000, uint64(block.timestamp + 2 days), 0);
-        (uint128 cap, uint128 per,, uint128 locked, uint128 settled,, bool revoked, bool open) =
+        (uint128 cap, uint128 per,, uint128 locked, uint128 settled,, bool revoked, bool open,) =
             pilot.sessions(payer);
         assertEq(cap, 10_000_000);
         assertEq(per, 5_000_000);
@@ -389,7 +389,7 @@ contract PayPilotTest is Test {
         pilot.deposit(5_000_000);
         vm.prank(payer);
         pilot.withdraw(25_000_000);
-        (,, uint128 balance,,,,,) = pilot.sessions(payer);
+        (,, uint128 balance,,,,,,) = pilot.sessions(payer);
         assertEq(balance, 0);
         assertEq(token.balanceOf(address(pilot)), 0);
         _books();
@@ -429,4 +429,64 @@ contract PayPilotTest is Test {
             out = string.concat(out, unit);
         }
     }
+    function test_agentCanStageButCannotApprove() public {
+        address agent = makeAddr("agent");
+        _open();
+        vm.prank(payer);
+        pilot.setAgent(agent);
+
+        (,,,,,,,, address gotAgent) = pilot.sessions(payer);
+        assertEq(gotAgent, agent);
+
+        vm.prank(agent);
+        uint256 id = pilot.stageFor(payer, payee, nameHash, 2_000_000, PayPilot.Mode.Subscription, "Northwind Studio", "seat");
+        assertEq(uint8(pilot.requestOf(id).status), uint8(PayPilot.Status.Staged));
+        assertEq(pilot.requestOf(id).payer, payer);
+        assertEq(token.balanceOf(payee), 0);
+
+        vm.prank(agent);
+        vm.expectRevert(PayPilot.BadRequest.selector);
+        pilot.approve(id);
+
+        vm.prank(agent);
+        vm.expectRevert(PayPilot.SessionClosed.selector);
+        pilot.revoke();
+
+        vm.prank(payer);
+        pilot.approve(id);
+        assertEq(token.balanceOf(payee), 2_000_000);
+        assertEq(uint8(pilot.requestOf(id).status), uint8(PayPilot.Status.Settled));
+        _books();
+    }
+
+    function test_strangerCannotStageFor() public {
+        _open();
+        address stranger = makeAddr("stranger");
+        vm.prank(stranger);
+        vm.expectRevert(PayPilot.NotAuthorized.selector);
+        pilot.stageFor(payer, payee, nameHash, 1_000_000, PayPilot.Mode.Escrow, "Northwind Studio", "");
+    }
+
+    function test_clearingAgentStopsStageFor() public {
+        address agent = makeAddr("agent");
+        _open();
+        vm.prank(payer);
+        pilot.setAgent(agent);
+        vm.prank(payer);
+        pilot.setAgent(address(0));
+        vm.prank(agent);
+        vm.expectRevert(PayPilot.NotAuthorized.selector);
+        pilot.stageFor(payer, payee, nameHash, 1_000_000, PayPilot.Mode.Escrow, "Northwind Studio", "");
+        // payer can still stage
+        vm.prank(payer);
+        uint256 id = pilot.stageFor(payer, payee, nameHash, 1_000_000, PayPilot.Mode.Escrow, "Northwind Studio", "");
+        assertEq(id, 1);
+    }
+
+    function test_setAgentRequiresLiveSession() public {
+        vm.prank(payer);
+        vm.expectRevert(PayPilot.SessionClosed.selector);
+        pilot.setAgent(makeAddr("agent"));
+    }
+
 }

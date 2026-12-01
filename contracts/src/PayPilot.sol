@@ -8,9 +8,9 @@ import {IPayeeCheck} from "./IPayeeCheck.sol";
 /// @notice Stages tUSD8 subscription payments and commercial escrows.
 /// @dev The only transfers to a payee are `approve` (subscription) and
 ///      `release` (escrow). Both require msg.sender to be the session payer.
-///      `stage` records an invoice and does not move tokens. There is no
-///      assistant key: a browser helper may prepare `stage`, but it cannot
-///      settle. Caps, expiry, and revoke are enforced here.
+///      `stage` records an invoice and does not move tokens. An optional
+///      session agent may call `stageFor` only. It cannot approve, release,
+///      withdraw, or revoke. Caps, expiry, and revoke are enforced here.
 ///
 ///      Accounts are plain ECDSA wallets. This contract does not verify
 ///      post-quantum signatures.
@@ -38,6 +38,8 @@ contract PayPilot {
         uint64 expiresAt;
         bool revoked;
         bool open;
+        /// @notice Optional key that may call `stageFor` for this payer. It cannot approve, release, withdraw, or revoke.
+        address agent;
     }
 
     struct Request {
@@ -77,6 +79,7 @@ contract PayPilot {
     event Deposited(address indexed payer, uint256 amount);
     event Withdrawn(address indexed payer, uint256 amount);
     event SessionRevoked(address indexed payer);
+    event AgentSet(address indexed payer, address indexed agent);
     event Staged(
         uint256 indexed requestId,
         address indexed payer,
@@ -119,6 +122,7 @@ contract PayPilot {
     error Reentrancy();
     error MemoTooLong();
     error BadName();
+    error NotAuthorized();
 
     modifier nonReentrant() {
         if (_guard != 1) revert Reentrancy();
@@ -189,6 +193,14 @@ contract PayPilot {
         emit SessionRevoked(msg.sender);
     }
 
+    /// @notice Grant or clear a staging-only agent for this payer's live session.
+    function setAgent(address agent_) external {
+        Session storage session = sessions[msg.sender];
+        _requireLive(session);
+        session.agent = agent_;
+        emit AgentSet(msg.sender, agent_);
+    }
+
     /// @notice Record an invoice. Does not transfer tUSD8.
     /// @param nameHash keccak256 of `payeeName`. Must match the payee directory now.
     function stage(
@@ -199,12 +211,39 @@ contract PayPilot {
         string calldata payeeName,
         string calldata memo
     ) external returns (uint256 requestId) {
-        if (payee == address(0) || amount == 0) revert ZeroAmount();
+        requestId = _stage(msg.sender, payee, nameHash, amount, mode, payeeName, memo);
+    }
+
+    /// @notice Stage an invoice for `payer`. Only the payer or that session's agent may call this.
+    function stageFor(
+        address payer,
+        address payee,
+        bytes32 nameHash,
+        uint128 amount,
+        Mode mode,
+        string calldata payeeName,
+        string calldata memo
+    ) external returns (uint256 requestId) {
+        Session storage session = sessions[payer];
+        if (msg.sender != payer && msg.sender != session.agent) revert NotAuthorized();
+        requestId = _stage(payer, payee, nameHash, amount, mode, payeeName, memo);
+    }
+
+    function _stage(
+        address payer,
+        address payee,
+        bytes32 nameHash,
+        uint128 amount,
+        Mode mode,
+        string calldata payeeName,
+        string calldata memo
+    ) internal returns (uint256 requestId) {
+        if (payer == address(0) || payee == address(0) || amount == 0) revert ZeroAmount();
         if (bytes(memo).length > MAX_MEMO) revert MemoTooLong();
         if (bytes(payeeName).length == 0 || bytes(payeeName).length > MAX_NAME) revert BadName();
         if (keccak256(bytes(payeeName)) != nameHash) revert PayeeNotConfirmed();
 
-        Session storage session = sessions[msg.sender];
+        Session storage session = sessions[payer];
         _requireLive(session);
         if (amount > session.perPaymentCap) revert CapExceeded();
         if (uint256(session.settled) + uint256(session.locked) + uint256(amount) > uint256(session.cap)) {
@@ -214,7 +253,7 @@ contract PayPilot {
 
         requestId = nextRequestId++;
         _requests[requestId] = Request({
-            payer: msg.sender,
+            payer: payer,
             payee: payee,
             nameHash: nameHash,
             amount: amount,
@@ -224,8 +263,8 @@ contract PayPilot {
             payeeName: payeeName,
             memo: memo
         });
-        _ids[msg.sender].push(requestId);
-        emit Staged(requestId, msg.sender, payee, amount, mode, nameHash, payeeName, memo);
+        _ids[payer].push(requestId);
+        emit Staged(requestId, payer, payee, amount, mode, nameHash, payeeName, memo);
     }
 
     /// @notice Drop a staged invoice. No tokens move.

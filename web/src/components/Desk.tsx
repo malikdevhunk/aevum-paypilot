@@ -1,6 +1,7 @@
 "use client";
 
 import { formatEther, erc20Abi, zeroAddress } from "viem";
+import { useState } from "react";
 import { useAccount, useBalance, useChainId, useConnect, useDisconnect, useReadContract, useSwitchChain } from "wagmi";
 import { aevumTestnet, faucetUrl } from "../lib/chain";
 import { PAY_PILOT, TUSD8, contractsConfigured } from "../lib/deployment";
@@ -10,9 +11,22 @@ import { asSession } from "../lib/read";
 import { ApprovalPanel } from "./ApprovalPanel";
 import type { Gate } from "./gate";
 import { InvoicePanel } from "./InvoicePanel";
+import { PreviewWalkthrough } from "./PreviewWalkthrough";
 import { SessionPanel } from "./SessionPanel";
 
+const PREVIEW_SESSION = {
+  open: true,
+  revoked: false,
+  expiresAt: Math.floor(Date.now() / 1000) + 3 * 86_400,
+  cap: 50_000_000n,
+  perPaymentCap: 15_000_000n,
+  balance: 20_000_000n,
+  locked: 0n,
+  settled: 0n,
+};
+
 export function Desk() {
+  const [preview, setPreview] = useState(!contractsConfigured);
   const account = useAccount();
   const chainId = useChainId();
   const { connect, connectors, isPending: connecting } = useConnect();
@@ -90,10 +104,17 @@ export function Desk() {
           <a href={faucetUrl} target="_blank" rel="noreferrer">
             Faucet
           </a>
-          . The assistant has no key and cannot send this balance.
+          . The assistant has no settle key and cannot send this balance.
         </p>
+        <div className="row" style={{ marginTop: 10 }}>
+          <button className={preview ? "btn primary" : "btn ghost"} type="button" onClick={() => setPreview((v) => !v)}>
+            {preview ? "Preview is on" : "Preview walkthrough"}
+          </button>
+          <span className="pill">{preview ? "Not on-chain" : "Live desk"}</span>
+        </div>
         {sessionQuery.isError ? <p className="sub">Could not read the session from Aevum. Try the RPC again.</p> : null}
       </div>
+      {preview ? <PreviewWalkthrough /> : null}
       <div className="desk">
         <SessionPanel
           gate={gate}
@@ -101,7 +122,7 @@ export function Desk() {
           walletBalance={balanceQuery.data}
           allowance={allowanceQuery.data}
         />
-        <InvoicePanel gate={gate} session={session} />
+        <InvoicePanel gate={gate} session={preview ? PREVIEW_SESSION : session} preview={preview} />
         <ApprovalPanel gate={gate} session={session} />
       </div>
     </section>

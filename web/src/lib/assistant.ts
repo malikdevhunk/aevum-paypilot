@@ -26,6 +26,7 @@ export type SessionSnapshot = {
   balance: bigint;
   locked: bigint;
   settled: bigint;
+  agent?: string;
 };
 
 export type DirectorySnapshot = { active: boolean; name: string };
@@ -47,6 +48,12 @@ address: ${SAMPLE_PAYEE}
 amount: 4
 memo: November seat
 `;
+
+export const SAMPLE_NL_ESCROW =
+  `Pay 12.50 tUSD8 to Northwind Studio at ${SAMPLE_PAYEE} for Milestone 1 brand film as escrow`;
+
+export const SAMPLE_NL_SUBSCRIPTION =
+  `Send Northwind Studio a 4 tUSD8 subscription at ${SAMPLE_PAYEE} for November seat`;
 
 export function hashName(name: string): Hex {
   return keccak256(toBytes(name));
@@ -263,4 +270,97 @@ export function advise(input: {
   }
 
   return { canStage, lines };
+}
+
+export function formatInvoice(invoice: Invoice): string {
+  return [
+    "PAYPILOT INVOICE",
+    `mode: ${invoice.mode}`,
+    `payee: ${invoice.payeeName}`,
+    `address: ${invoice.payee}`,
+    `amount: ${money(invoice.amount)}`,
+    `memo: ${invoice.memo}`,
+    "",
+  ].join("\n");
+}
+
+/**
+ * Accept a structured invoice or a plain-English payment request.
+ * The agent backend and the browser use the same function.
+ */
+export function parseIntent(raw: string): ParseResult {
+  const structured = parseInvoice(raw);
+  if (structured.ok) return structured;
+  return parseNaturalLanguage(raw);
+}
+
+function parseNaturalLanguage(raw: string): ParseResult {
+  const errors: string[] = [];
+  const text = raw.replace(/\s+/g, " ").trim();
+  if (!text) {
+    return { ok: false, errors: ["Type a payment in plain English, or paste a structured invoice."] };
+  }
+
+  const addressMatch = text.match(/0x[a-fA-F0-9]{40}/);
+  let payee: Address | undefined;
+  if (!addressMatch || !isAddress(addressMatch[0], { strict: false })) {
+    errors.push("Include the payee wallet as a 0x address.");
+  } else if (getAddress(addressMatch[0]) === zeroAddress) {
+    errors.push("The zero address cannot receive tUSD8.");
+  } else {
+    payee = getAddress(addressMatch[0]);
+  }
+
+  let amountRaw: string | undefined;
+  const amountMatch =
+    text.match(/\$(\d+(?:\.\d{1,6})?)\b/) ||
+    text.match(/(\d+(?:\.\d{1,6})?)\s*(?:tusd8|tusd|usd8)\b/i) ||
+    text.match(/\b(?:pay|send|charge|invoice)\s+(?:a\s+)?(\d+(?:\.\d{1,6})?)\b/i);
+  if (amountMatch) amountRaw = amountMatch[1];
+
+  let amount: bigint | undefined;
+  if (!amountRaw || !/^\d+(\.\d{1,6})?$/.test(amountRaw)) {
+    errors.push("Include an amount in tUSD8, with at most 6 decimal places (for example 12.50 tUSD8).");
+  } else {
+    const [whole, frac = ""] = amountRaw.split(".");
+    const value = BigInt(whole) * 1_000_000n + BigInt(frac.padEnd(6, "0"));
+    if (value === 0n) errors.push("Amount must be greater than zero.");
+    else if (value >= 2n ** 128n) errors.push("Amount is too large.");
+    else amount = value;
+  }
+
+  let parsedMode: ModeName | undefined;
+  const lower = text.toLowerCase();
+  const escrowHint = /\bescrow\b|\block\b|\bmilestone\b/.test(lower);
+  const subHint = /\bsubscription\b|\bsubscribe\b|\bmonthly\b|\brecurring\b|\bseat\b/.test(lower);
+  if (escrowHint && !subHint) parsedMode = "escrow";
+  else if (subHint && !escrowHint) parsedMode = "subscription";
+  else if (escrowHint && subHint) errors.push("Say either escrow or subscription, not both.");
+  else errors.push("Say whether this is an escrow or a subscription.");
+
+  let payeeName: string | undefined;
+  const nameMatch =
+    text.match(/\bto\s+([A-Za-z][A-Za-z0-9 .&'-]{0,62}?)\s+(?:at\s+0x|for\b|as\b)/i) ||
+    text.match(/\bsend\s+([A-Za-z][A-Za-z0-9 .&'-]{0,62}?)\s+a\s+/i) ||
+    text.match(/\bpayee\s+([A-Za-z][A-Za-z0-9 .&'-]{0,62}?)\s+(?:at\s+0x|for\b|,|$)/i);
+  if (nameMatch) payeeName = nameMatch[1].trim().replace(/[.,;:]+$/, "");
+  if (!payeeName) errors.push("Name the payee, for example “to Northwind Studio”.");
+  else if (hasControl(payeeName) || byteLength(payeeName) > MAX_NAME_BYTES) {
+    errors.push("Payee name must be 1 to 64 bytes and contain no control characters.");
+  }
+
+  let memo = "";
+  const memoMatch = text.match(/\b(?:for|memo|because|re:)\s+(.+?)(?:\s+as\s+(?:an\s+)?(?:escrow|subscription)\b|$)/i);
+  if (memoMatch) {
+    memo = memoMatch[1].trim().replace(/[.,;]+$/, "");
+    memo = memo.replace(/\s+at\s+0x[a-fA-F0-9]{40}/i, "").trim();
+  }
+  if (hasControl(memo) || byteLength(memo) > MAX_MEMO_BYTES) {
+    errors.push("Memo must be at most 96 bytes and contain no control characters.");
+  }
+
+  if (errors.length || !parsedMode || !payeeName || !payee || amount === undefined) {
+    return { ok: false, errors };
+  }
+  return { ok: true, invoice: { mode: parsedMode, payeeName, payee, amount, memo } };
 }

@@ -1,13 +1,17 @@
 import { Desk } from "../components/Desk";
+import { ThemeToggle } from "../components/ThemeToggle";
 import { PAY_PILOT, PAYEE_DIRECTORY, TUSD8, contractsConfigured } from "../lib/deployment";
 import { addressUrl, faucetUrl } from "../lib/chain";
 
 export default function Page() {
   return (
     <main className="shell">
+      <div className="topbar">
+        <p className="eyebrow" style={{ margin: 0 }}>Aevum testnet · chain 44005 · tUSD8 only</p>
+        <ThemeToggle />
+      </div>
       <header className="hero">
         <div>
-          <p className="eyebrow">Aevum testnet · chain 44005 · not mainnet</p>
           <div className="brand">
             <svg className="mark" viewBox="0 0 46 46" aria-hidden="true">
               <rect width="46" height="46" rx="14" fill="#1a2118" stroke="rgba(227,154,74,0.7)" />
@@ -19,9 +23,9 @@ export default function Page() {
             </h1>
           </div>
           <p className="lede">
-            Paste a commercial invoice. The assistant checks the payee, the spend cap, and the clock, then asks
-            your wallet to record a staged payment. tUSD8 moves only when you approve. Escrow pays on a second
-            approval. Revoke stops both.
+            Type a payment in plain English, or paste an invoice. The assistant checks the payee, the spend cap,
+            and the clock, then asks your wallet to record a staged payment. tUSD8 moves only when you approve.
+            Escrow pays on a second approval. Revoke stops both.
           </p>
         </div>
         <ol className="steps">

@@ -3,9 +3,13 @@ import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import {
   advise,
+  formatInvoice,
   hashName,
+  parseIntent,
   parseInvoice,
   SAMPLE_ESCROW,
+  SAMPLE_NL_ESCROW,
+  SAMPLE_NL_SUBSCRIPTION,
   stageArgs,
   withAddress,
   type SessionSnapshot,
@@ -142,5 +146,48 @@ describe("boundaries", () => {
     assert.doesNotMatch(assistant, /functionName/);
     assert.match(panel, /functionName:\s*"stage"/);
     assert.doesNotMatch(panel, /functionName:\s*"(approve|release|refund|revoke|withdraw|deposit)"/);
+  });
+});
+
+describe("parseIntent", () => {
+  it("reads a plain-English escrow request", () => {
+    const parsed = parseIntent(SAMPLE_NL_ESCROW);
+    assert.equal(parsed.ok, true);
+    if (!parsed.ok) return;
+    assert.equal(parsed.invoice.mode, "escrow");
+    assert.equal(parsed.invoice.amount, 12_500_000n);
+    assert.equal(parsed.invoice.payeeName, "Northwind Studio");
+    assert.equal(parsed.invoice.payee.toLowerCase(), PAYEE);
+    assert.equal(parsed.invoice.memo, "Milestone 1 brand film");
+  });
+
+  it("reads a plain-English subscription request", () => {
+    const parsed = parseIntent(SAMPLE_NL_SUBSCRIPTION);
+    assert.equal(parsed.ok, true);
+    if (!parsed.ok) return;
+    assert.equal(parsed.invoice.mode, "subscription");
+    assert.equal(parsed.invoice.amount, 4_000_000n);
+    assert.equal(parsed.invoice.payeeName, "Northwind Studio");
+    assert.match(parsed.invoice.memo, /November seat/i);
+  });
+
+  it("still reads a structured invoice", () => {
+    const parsed = parseIntent(SAMPLE_ESCROW);
+    assert.equal(parsed.ok, true);
+  });
+
+  it("round-trips through formatInvoice", () => {
+    const parsed = parseIntent(SAMPLE_NL_ESCROW);
+    assert.equal(parsed.ok, true);
+    if (!parsed.ok) return;
+    const again = parseIntent(formatInvoice(parsed.invoice));
+    assert.deepEqual(again, parsed);
+  });
+
+  it("asks for a mode when none is given", () => {
+    const parsed = parseIntent(`Pay 12.50 tUSD8 to Northwind Studio at ${PAYEE}`);
+    assert.equal(parsed.ok, false);
+    if (parsed.ok) return;
+    assert.ok(parsed.errors.some((e) => /escrow or a subscription/i.test(e)));
   });
 });

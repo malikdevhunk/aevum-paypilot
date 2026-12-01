@@ -4,7 +4,7 @@ PayPilot is a testnet prototype for the Aevum Builder Challenge #1 (QDay / PQA L
 
 Entrant: **Saddam Malik**, solo. Track: **Native AI Assistants**, covering a commercial escrow and a subscription payment, with on-chain safety controls.
 
-An assistant reads an invoice and prepares a staged tUSD8 payment. It cannot send funds. The payer's wallet records the stage, then approves. A subscription pays on that approval. An escrow only locks, and pays on a second approval. The session has a spend cap, a per-payment cap, an expiry, and a one-click revoke.
+An assistant reads a plain-English payment request, or a structured invoice, and prepares a staged tUSD8 payment. It cannot send funds. The payer's wallet records the stage, then approves. An optional session agent may call `stageFor` only; it still cannot approve, release, withdraw, or revoke. A subscription pays on that approval. An escrow only locks, and pays on a second approval. The session has a spend cap, a per-payment cap, an expiry, and a one-click revoke.
 
 This is **Aevum testnet only**. It is not a mainnet product and it does not custody anyone's funds beyond the session the payer opened.
 
@@ -16,27 +16,27 @@ A payment request is easy to misread. The amount, the payee name, and the payee 
 
 | Piece | Status |
 |---|---|
-| Contracts, unit tests, Shanghai bytecode check | In this repo. `forge test` passes offline. |
-| Fork test against real tUSD8 | Passed against `https://rpc-test.qday.info` (chain 44005). The test deploys PayPilot on a local fork and settles an escrow in the real token. |
-| Web app | Runs locally. The assistant, the session form, and the approval panel render and respond. |
-| Aevum deployment | **Not done.** A deploy was simulated on chain 44005 and was not broadcast. No PayPilot contract is on the explorer. |
+| Contracts, unit tests, Shanghai bytecode check | In this repo. `forge test` : 28 unit tests passing. Bytecode is Shanghai-safe. |
+| Fork test against real tUSD8 | `forge test --match-contract AevumForkTest --fork-url aevum` deploys PayPilot on a local fork of chain 44005 and settles an escrow in the official tUSD8. |
+| Web app + agent | Hosted at **https://paypilot-buq.pages.dev/**. Dark and light themes, mobile and desktop. Type a payment in plain English or paste a structured invoice. `/api/intent` parses it; `/api/health` is the agent health check. A labelled preview walkthrough works without a wallet or faucet gas. |
+| Aevum deployment | **Not broadcast yet.** Tests and a simulated deploy against chain 44005 passed. The dedicated testnet wallet `0xd739584234cC13464cd854118aC083f1D6846De9` still has 0 tQDAY / 0 tUSD8. The official faucet needs a browser and a Turnstile captcha (see the README deploy section). |
 | ERC-8004 registry | **Not used.** QDay's registry is still in internal testing and is not open for this challenge. |
 | Post-quantum signatures | **Not implemented.** Aevum accounts today are ECDSA. Nothing here pretends otherwise. |
-| Hosted demo | None. Run the app locally. |
-| DoraHacks submission | Not submitted. |
+| DoraHacks submission | **Not submitted.** Register and submit only after the UI has been reviewed. |
 
 tUSD8 on Aevum testnet is the real token at `0x456569838f1d43009A91ebA4263147Afd7233483` (6 decimals). The fork test calls it. The UI will not send a transaction until contract addresses are configured, and it only offers chain 44005.
 
 ## Architecture
 
 ```
-invoice text
+plain English or invoice text
     │
     ▼
-browser assistant          parses the invoice, reads the directory and the session
-    │                      prepares PayPilot.stage only
+agent (/api/intent)        parses the request, checks caps and the payee name
+    │                      prepares PayPilot.stage or stageFor only
     ▼
-payer wallet               signs stage (no token transfer)
+payer wallet               signs stage (no token transfer), or has already
+    │                      allowed a staging-only agent
     │
     ▼
 PayPilot                   cap, per-payment cap, expiry, revoke
@@ -114,7 +114,7 @@ make build         # compile and reject Cancun-only opcodes
 cd web && npm ci && npm test && npm run dev
 ```
 
-The app is at http://localhost:3000. Connect a browser wallet (MetaMask or Rabby) and add Aevum testnet if it is not there:
+The hosted demo is https://paypilot-buq.pages.dev/ (Cloudflare Pages). For a local app: `cd web && npm ci && npm test && npm run dev`, then open http://localhost:3000. Connect a browser wallet (MetaMask or Rabby) and add Aevum testnet if it is not there:
 
 | | |
 |---|---|
@@ -133,7 +133,7 @@ Use two wallets, or one wallet for a loopback. Test tokens only.
 1. Fund the payer with tQDAY and tUSD8 from the faucet.
 2. Connect the payee wallet. Register `Northwind Studio`.
 3. Connect the payer. Open a session: cap 50, per payment 15, 72 hours, deposit 20. Allow tUSD8 first if asked.
-4. Load the escrow sample. Put the payee address on the `address` line (or "Use my address" for a loopback). The assistant should say the directory matches and that recording the stage does not pay.
+4. Load “Escrow in English” (or type your own request). Put the payee address in the text, or use “Use my address” for a loopback. The assistant should say the directory matches and that recording the stage does not pay.
 5. Record the staged invoice. On the explorer, the payer's tUSD8 balance is unchanged aside from gas.
 6. In Human approval, choose **Approve lock**. The payee's tUSD8 balance is still unchanged. The session shows the amount as locked.
 7. Choose **Release to payee**. That transaction is the receipt. Open it from the explorer link.
@@ -169,9 +169,9 @@ forge script script/Deploy.s.sol:DeployPayPilot \
 
 The script refuses every chain except 44005 and local anvil. On 44005 it uses tUSD8 and does not deploy a stand-in token.
 
-What was tried here: a fresh key was created in the cloud environment (not in git). Its address is `0xF3589C958B6996b32E17287F0EF2fa85cdfBa385`. The balance is 0. The faucet relay reported `eligible: false` for that address and requires a captcha token. `forge script` was run **without** `--broadcast`. It simulated both deploys against real tUSD8 on chain 44005 and stopped. Those simulated addresses have no code on the explorer. Do not treat them as a deployment.
+Dedicated testnet wallet for this project (not a prize wallet, key kept out of git): `0xd739584234cC13464cd854118aC083f1D6846De9`. Balance on 1 Dec 2026, evening IST: 0 tQDAY and 0 tUSD8. The official web faucet (https://faucet.qday.info/en) is protected by Cloudflare Turnstile, so it has to be claimed in a normal browser. The Discord `/faucet` path credits **1 tQDAY + 5 tUSD8**, which is enough to deploy (a simulated deploy was about 0.0036 tQDAY at 1 gwei). After the address is funded, broadcast the script above and put the two contract addresses into `web/src/lib/deployment.ts`, then rebuild the web app.
 
-Explorer verification is not available yet (the starter kit notes the verifier is down). After a real deploy, publish the addresses and the commit hash in this README.
+Explorer verification may still be down (the starter kit notes the verifier is down). After a real deploy, publish the addresses, the deploy transaction, and the commit hash in this README.
 
 ## License
 

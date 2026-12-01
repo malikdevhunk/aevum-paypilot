@@ -1,0 +1,5 @@
+# Deploy the Pages project from the web/ directory so Functions resolve viem:
+#   cd web && npm ci && npm run build && npx wrangler pages deploy
+name = "paypilot"
+compatibility_date = "2026-11-16"
+pages_build_output_dir = "web/out"

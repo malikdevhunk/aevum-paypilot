@@ -35,6 +35,7 @@ export function asSession(data: unknown): SessionSnapshot | null {
       expiresAt: Number(data[5]),
       revoked: Boolean(data[6]),
       open: Boolean(data[7]),
+      agent: data[8] ? String(data[8]) : undefined,
     };
   }
   return {
@@ -46,6 +47,7 @@ export function asSession(data: unknown): SessionSnapshot | null {
     expiresAt: Number(row.expiresAt),
     revoked: Boolean(row.revoked),
     open: Boolean(row.open),
+    agent: row.agent ? String(row.agent) : undefined,
   };
 }
 
