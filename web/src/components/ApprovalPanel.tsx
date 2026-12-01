@@ -108,8 +108,8 @@ export function ApprovalPanel({ gate, session }: { gate: Gate; session: SessionS
   const canAct = Boolean(gate.connected && gate.onAevum && gate.configured && PAY_PILOT);
 
   return (
-    <section className="card human">
-      <h2>Human approval</h2>
+    <section className="panel clearance">
+      <h2>Your clearance</h2>
       <p className="sub">This panel is the only place a payee can be paid. The assistant cannot press these buttons.</p>
       {selected ? (
         <RequestCard
@@ -124,22 +124,7 @@ export function ApprovalPanel({ gate, session }: { gate: Gate; session: SessionS
           refundTx={refundTx}
           rejectTx={rejectTx}
         />
-      ) : (
-        <ol className="steps">
-          <li>
-            <b>1</b>
-            <span>Stage an invoice. It will show up here as Staged.</span>
-          </li>
-          <li>
-            <b>2</b>
-            <span>Subscription: approve and pay. Escrow: approve the lock, then release.</span>
-          </li>
-          <li>
-            <b>3</b>
-            <span>The payment receipt is the explorer transaction for the transfer.</span>
-          </li>
-        </ol>
-      )}
+      ) : null}
       {requests.length > 0 ? (
         <div className="request-list">
           {[...requests].reverse().map((request) => (
@@ -158,7 +143,7 @@ export function ApprovalPanel({ gate, session }: { gate: Gate; session: SessionS
           ))}
         </div>
       ) : (
-        <p className="sub">No staged invoices for this wallet yet.</p>
+        <div className="empty"><p className="sub" style={{ margin: 0 }}>Nothing is waiting. Stage an invoice and it will appear here for you to approve, lock, release, or reject. The assistant cannot use these controls.</p></div>
       )}
     </section>
   );

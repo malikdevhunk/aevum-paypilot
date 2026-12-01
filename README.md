@@ -10,15 +10,15 @@ This is **Aevum testnet only**. It is not a mainnet product and it does not cust
 
 ## Problem
 
-A payment request is easy to misread. The amount, the payee name, and the payee address can disagree, and an assistant that can sign would be able to move the balance. PayPilot splits those jobs. The assistant checks the invoice against a name the payee claimed and against the payer's session limits. Only the payer's transactions can lock or transfer tUSD8.
+Freelancers and small studios send milestone invoices and monthly retainers in tUSD8. If you hand an AI your wallet key, one bad parse can drain the balance. The amount, the payee name, and the payee address can disagree. PayPilot splits those jobs. The assistant can prepare a staged bill. It cannot pay it. You approve inside an on-chain spend cap you can revoke in one click.
 
 ## What is live, and what is not
 
 | Piece | Status |
 |---|---|
-| Contracts, unit tests, Shanghai bytecode check | In this repo. `forge test` : 28 unit tests passing. Bytecode is Shanghai-safe. |
+| Contracts, unit tests, Shanghai bytecode check | In this repo. `forge test`: 28 unit + 8 security + 3 invariants (256 runs, 128,000 calls, 0 reverts). Bytecode is Shanghai-safe. |
 | Fork test against real tUSD8 | `forge test --match-contract AevumForkTest --fork-url aevum` deploys PayPilot on a local fork of chain 44005 and settles an escrow in the official tUSD8. |
-| Web app + agent | Hosted at **https://paypilot-buq.pages.dev/**. Dark and light themes, mobile and desktop. Type a payment in plain English or paste a structured invoice. `/api/intent` parses it; `/api/health` is the agent health check. A labelled preview walkthrough works without a wallet or faucet gas. |
+| Web app + agent | Hosted at **https://paypilot-buq.pages.dev/**. Light default, dark toggle, usable at 360–1440px. Type a payment in plain English or paste a structured invoice. `/api/intent` parses it (4,000-character cap, 30 req/min, CORS allowlist, no secrets in the client); `/api/health` is the agent health check. A labelled preview walkthrough works without a wallet or faucet gas. On a phone, Connect wallet opens a sheet with a MetaMask in-app-browser link. |
 | Aevum deployment | **Not broadcast yet.** Tests and a simulated deploy against chain 44005 passed. The dedicated testnet wallet `0xd739584234cC13464cd854118aC083f1D6846De9` still has 0 tQDAY / 0 tUSD8. The official faucet needs a browser and a Turnstile captcha (see the README deploy section). |
 | ERC-8004 registry | **Not used.** QDay's registry is still in internal testing and is not open for this challenge. |
 | Post-quantum signatures | **Not implemented.** Aevum accounts today are ECDSA. Nothing here pretends otherwise. |
@@ -85,6 +85,8 @@ Stage, approve, and release revert. Refund and withdraw still work.
 - Revoke is a single transaction. It does not send the lock to the payee.
 - Replacing a session is blocked while anything is locked, so a payer cannot reset the cap to skip a refund.
 - The browser assistant module exports stage arguments only. The invoice panel's only contract call is `stage`.
+- Reentrancy on approve and release is covered in Foundry: a malicious token cannot complete an inner settle, and balances and request status stay unchanged.
+- Access control, cap overflow, expiry, and revoke are covered in `contracts/test/PayPilot.security.t.sol`. Invariants live in `contracts/test/PayPilot.invariants.t.sol`.
 
 ## Payee directory, not ERC-8004
 
@@ -94,10 +96,16 @@ The Aevum starter kit says QDay's ERC-8004 registry is still in internal testing
 
 Upgrade path, once QDay publishes an open registry address: implement `IPayeeCheck` against that registry and deploy a new PayPilot pointing at the adapter. Do not treat this directory as ERC-8004, and do not treat a name hash as a post-quantum signature.
 
+## Design
+
+Cool paper and navy ink, with one teal clearance accent. Geist Sans and Geist Mono. Light is the default. The hero always shows a sample Northwind Studio invoice waiting for approval, and a four-step rail tells the story: write the request, the agent stages, you approve, funds move. The clearance panel is the only place a payee can be paid.
+
+Screenshots: `docs/screenshots/v2-*.png` (desktop dark/light, mobile, 360/390/768/1024/1440, and the connect sheet).
+
 ## Tech
 
 - Solidity 0.8.28, Foundry, EVM Shanghai (`forge test`, plus `tools/check-shanghai.mjs` adapted from the [Aevum Starter Kit](https://github.com/qday-io/aevum-starter-kit), MIT, PQA Labs).
-- Next.js, React, wagmi, viem. One chain: Aevum testnet, id 44005, RPC `https://rpc-test.qday.info`, explorer `https://explorer-test.qday.info`.
+- Next.js 15 static export, React, wagmi, viem, Geist. One chain: Aevum testnet, id 44005, RPC `https://rpc-test.qday.info`, explorer `https://explorer-test.qday.info`.
 - Gas token tQDAY. Settlement token tUSD8. Faucet: https://faucet.qday.info/en
 - Legacy transactions for a real deploy (`--legacy`), matching the network's own faucet.
 
@@ -172,6 +180,17 @@ The script refuses every chain except 44005 and local anvil. On 44005 it uses tU
 Dedicated testnet wallet for this project (not a prize wallet, key kept out of git): `0xd739584234cC13464cd854118aC083f1D6846De9`. Balance on 1 Dec 2026, evening IST: 0 tQDAY and 0 tUSD8. The official web faucet (https://faucet.qday.info/en) is protected by Cloudflare Turnstile, so it has to be claimed in a normal browser. The Discord `/faucet` path credits **1 tQDAY + 5 tUSD8**, which is enough to deploy (a simulated deploy was about 0.0036 tQDAY at 1 gwei). After the address is funded, broadcast the script above and put the two contract addresses into `web/src/lib/deployment.ts`, then rebuild the web app.
 
 Explorer verification may still be down (the starter kit notes the verifier is down). After a real deploy, publish the addresses, the deploy transaction, and the commit hash in this README.
+
+## Quality checks
+
+Latest results are in [`docs/CHECKS.md`](docs/CHECKS.md). Summary from 1 December 2026, Asia/Calcutta:
+
+- Foundry: 28 unit + 8 security + 3 invariants (256 runs, 128,000 calls, 0 reverts). Aevum fork test is skipped unless `--fork-url aevum` is set.
+- Assistant parser and advice: 17 passing.
+- Shanghai bytecode: 8 blobs checked, all safe.
+- Slither on `PayPilot.sol`: 8 findings, none high or critical (custom `nonReentrant` is not fully recognised; timestamp is used for expiry; low-level calls wrap ERC-20).
+- Lighthouse (local static export): desktop 100 / 100 / 100 / 100 (performance, accessibility, best practices, SEO). Mobile 98 / 100 / 100 / 100. axe-core: 0 violations on home (light/dark, desktop/mobile) and `/privacy`.
+- Responsive: no horizontal overflow at 360, 390, 768, 1024, or 1440. Interactive targets are at least 44×44px, including the mobile connect sheet.
 
 ## License
 

@@ -13,6 +13,7 @@ const REASONS: Record<string, string> = {
   BadName: "Use 1 to 64 characters, with no leading or trailing space.",
   TransferFailed: "The tUSD8 transfer failed.",
   Reentrancy: "The token tried to call back into PayPilot. The payment stopped.",
+  NotAuthorized: "Only the payer or the staging agent can do this.",
 };
 
 function rawMessage(error: unknown): string {

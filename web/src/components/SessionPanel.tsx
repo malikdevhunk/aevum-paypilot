@@ -95,8 +95,8 @@ export function SessionPanel({
   const needsApproval = depositAmount > 0n && (allowance ?? 0n) < depositAmount;
 
   return (
-    <section className="card">
-      <h2>Session</h2>
+    <section className="panel">
+      <h2>Spend session</h2>
       <p className="sub">Your cap, your clock, your revoke. The assistant cannot change these.</p>
       {session?.open ? (
         <>
@@ -188,7 +188,7 @@ export function SessionPanel({
           <p className="sub">Revoke stops new stages, approvals, and releases. Locked escrow can still be refunded to you.</p>
         </>
       ) : (
-        <p className="sub">No live session yet. Open one before the assistant can record an invoice.</p>
+        <div className="empty"><p className="sub" style={{ margin: 0 }}>No live session yet. Set a cap, a per-payment limit, and an expiry, then open a session before the assistant can record an invoice.</p></div>
       )}
 
       {!session?.open || session.revoked || (session && Date.now() / 1000 >= session.expiresAt) ? (

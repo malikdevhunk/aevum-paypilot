@@ -37,7 +37,7 @@ export function formatRemaining(expiresAt: number, now: number): string {
 }
 
 export function formatWhen(unixSeconds: number): string {
-  return new Date(unixSeconds * 1000).toLocaleString(undefined, {
+  return new Date(unixSeconds * 1000).toLocaleString("en-IN", {
     month: "short",
     day: "numeric",
     hour: "2-digit",

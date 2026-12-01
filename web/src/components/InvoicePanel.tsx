@@ -114,8 +114,8 @@ export function InvoicePanel({
   }
 
   return (
-    <section className="card">
-      <h2>Staging desk</h2>
+    <section className="panel">
+      <h2>Write the request</h2>
       <p className="sub">
         Type a payment in plain English. The assistant prepares one staged invoice. It has no settle button, and tUSD8
         does not move until you approve.

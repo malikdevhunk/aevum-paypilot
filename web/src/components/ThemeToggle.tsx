@@ -10,15 +10,17 @@ function readTheme(): ThemeName {
     if (query === "light" || query === "dark") return query;
     const stored = localStorage.getItem("paypilot-theme");
     if (stored === "light" || stored === "dark") return stored;
-    if (window.matchMedia("(prefers-color-scheme: light)").matches) return "light";
   } catch {
     /* ignore */
   }
-  return "dark";
+  return "light";
 }
 
 function applyTheme(theme: ThemeName) {
   document.documentElement.dataset.theme = theme;
+  const color = theme === "dark" ? "#121826" : "#F4F7FB";
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute("content", color);
   try {
     localStorage.setItem("paypilot-theme", theme);
   } catch {
@@ -27,7 +29,7 @@ function applyTheme(theme: ThemeName) {
 }
 
 export function ThemeToggle() {
-  const [theme, setTheme] = useState<ThemeName>("dark");
+  const [theme, setTheme] = useState<ThemeName>("light");
 
   useEffect(() => {
     const next = readTheme();
@@ -46,7 +48,7 @@ export function ThemeToggle() {
         applyTheme(next);
       }}
     >
-      {theme === "dark" ? "Light desk" : "Dark desk"}
+      {theme === "dark" ? "Light" : "Dark"}
     </button>
   );
 }

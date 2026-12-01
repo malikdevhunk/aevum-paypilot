@@ -1,26 +1,33 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import "@fontsource/fraunces/500.css";
-import "@fontsource/fraunces/600.css";
-import "@fontsource/fraunces/500-italic.css";
-import "@fontsource/outfit/400.css";
-import "@fontsource/outfit/500.css";
-import "@fontsource/outfit/600.css";
+import { GeistSans } from "geist/font/sans";
+import { GeistMono } from "geist/font/mono";
 import { Providers } from "./providers";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "PayPilot — tUSD8 approvals on Aevum testnet",
+  metadataBase: new URL("https://paypilot-buq.pages.dev"),
+  title: "PayPilot — approve tUSD8 invoices the assistant cannot pay",
   description:
-    "An assistant stages tUSD8 subscription and escrow payments. Funds move only after an explicit wallet approval. Aevum testnet only.",
+    "A clearance desk for freelancer and small-business tUSD8 invoices and subscriptions on QDay Aevum testnet. The assistant stages the payment. Funds move only after you approve, inside an on-chain spend cap.",
+  openGraph: {
+    title: "PayPilot — approve tUSD8 invoices the assistant cannot pay",
+    description:
+      "Type an invoice in plain English. The assistant stages it. You approve. tUSD8 moves only then, and only inside your cap.",
+    url: "https://paypilot-buq.pages.dev/",
+    siteName: "PayPilot",
+    type: "website",
+  },
+  robots: { index: true, follow: true },
 };
 
-const THEME_SCRIPT = `try{var t=new URLSearchParams(location.search).get("theme")||localStorage.getItem("paypilot-theme");if(t!=="light"&&t!=="dark"){t=window.matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"}document.documentElement.dataset.theme=t}catch(e){document.documentElement.dataset.theme="dark"}`;
+const THEME_SCRIPT = `try{var t=new URLSearchParams(location.search).get("theme")||localStorage.getItem("paypilot-theme");if(t!=="light"&&t!=="dark"){t="light"}document.documentElement.dataset.theme=t}catch(e){document.documentElement.dataset.theme="light"}`;
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" className={`${GeistSans.variable} ${GeistMono.variable}`} suppressHydrationWarning>
       <head>
+        <meta name="theme-color" content="#F4F7FB" />
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
       <body>

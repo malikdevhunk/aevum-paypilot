@@ -1,0 +1,7 @@
+# PayPilot
+
+PayPilot is a testnet clearance desk for tUSD8 invoices and subscriptions on QDay Aevum (chain 44005). An assistant stages a payment from plain English. Funds move only after the payer approves, inside an on-chain spend cap. It is not a mainnet product.
+
+- Demo: https://paypilot-buq.pages.dev/
+- Source: https://github.com/malikdevhunk/aevum-paypilot
+- Token: official tUSD8 at 0x456569838f1d43009A91ebA4263147Afd7233483
